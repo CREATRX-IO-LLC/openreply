@@ -1,4 +1,5 @@
 import { getRedisConnection } from "@/lib/queue/client";
+import { isRedisConfigured } from "@/incension/ops/redis";
 
 const WORKER_HEALTH_KEY = "health:worker:dm";
 const WORKER_ALERTS_KEY = "alerts:worker:dm";
@@ -56,6 +57,10 @@ export async function recordWorkerHeartbeat(
 }
 
 export async function getWorkerHealth(): Promise<WorkerHealth> {
+  if (!isRedisConfigured()) {
+    return { healthy: false, heartbeat: null, ageMs: null };
+  }
+
   const heartbeat = parseJson<WorkerHeartbeat>(
     await getRedisConnection().get(WORKER_HEALTH_KEY)
   );
@@ -84,6 +89,10 @@ export async function recordWorkerAlert(alert: Omit<WorkerAlert, "createdAt">) {
 }
 
 export async function getWorkerAlerts(limit = 10): Promise<WorkerAlert[]> {
+  if (!isRedisConfigured()) {
+    return [];
+  }
+
   const values = await getRedisConnection().lrange(
     WORKER_ALERTS_KEY,
     0,

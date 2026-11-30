@@ -4,6 +4,10 @@ import Resend from "next-auth/providers/resend";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/db/client";
 import { ensureWorkspaceForUser, getPrimaryWorkspace } from "@/lib/workspace";
+import {
+  getPasswordLoginProvider,
+  isPasswordLoginEnabled,
+} from "@/incension/auth/password-login";
 
 type AdapterPrismaClient = Parameters<typeof PrismaAdapter>[0];
 
@@ -18,6 +22,9 @@ const smtpServer = process.env.EMAIL_SERVER;
  * so it is derived here rather than hardcoded at the call site.
  */
 export const EMAIL_PROVIDER_ID = smtpServer ? "nodemailer" : "resend";
+
+const passwordLoginEnabled = isPasswordLoginEnabled();
+const passwordProvider = getPasswordLoginProvider();
 
 export const authConfig = {
   adapter: PrismaAdapter(prisma as unknown as AdapterPrismaClient),
@@ -55,11 +62,25 @@ export const authConfig = {
             }
           },
         }),
+    ...(passwordProvider ? [passwordProvider] : []),
   ],
   callbacks: {
-    async session({ session, user }) {
+    // Credentials cannot persist database sessions, so Amanda's password
+    // login uses JWTs. The email magic-link adapter still creates users and
+    // verification tokens. When password login is off, sessions stay in the
+    // database as before. This callback reads `user` (database) or `token`
+    // (JWT) so both paths fill session.user.id.
+    async jwt({ token, user }) {
+      if (user?.id) {
+        token.sub = user.id;
+        if (user.email) token.email = user.email;
+        if (user.name) token.name = user.name;
+      }
+      return token;
+    },
+    async session({ session, user, token }) {
       if (session.user) {
-        session.user.id = user.id;
+        session.user.id = user?.id ?? token.sub ?? "";
       }
       return session;
     },
@@ -76,7 +97,7 @@ export const authConfig = {
     verifyRequest: "/verify-request",
   },
   session: {
-    strategy: "database",
+    strategy: passwordLoginEnabled ? "jwt" : "database",
   },
   trustHost: true,
   secret: process.env.NEXTAUTH_SECRET,

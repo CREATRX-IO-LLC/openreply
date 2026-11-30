@@ -32,6 +32,28 @@ ALLOWED=(
   "prisma/schema.prisma"
   "__tests__/dm-worker.test.ts"
   "__tests__/redirect.test.ts"
+
+  # Instagram API with Unified Login. Logic lives in
+  # incension/meta/unified-login.ts; these are the smallest call-site hooks.
+  # New Meta apps no longer offer "API setup with Instagram login".
+  "lib/meta/oauth.ts"
+  "lib/meta/client.ts"
+  "app/api/instagram/connect/route.ts"
+  "app/api/instagram/callback/route.ts"
+  "app/api/health/route.ts"
+
+  # Password sign-in for the Amanda deploy. Logic lives in
+  # incension/auth/password-login.ts; the login page only renders the form.
+  "app/login/page.tsx"
+  # bcryptjs is required to verify LOGIN_PASSWORD_HASH.
+  "package.json"
+  "package-lock.json"
+
+  # Fail fast when REDIS_URL is missing so the dashboard does not hang on
+  # localhost:6379. Banner hook lives in the already-overlaid sidebar.
+  "lib/queue/client.ts"
+  "lib/ops/worker-health.ts"
+  "app/api/admin/diagnostics/route.ts"
 )
 
 if ! git remote get-url upstream >/dev/null 2>&1; then

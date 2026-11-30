@@ -1,10 +1,16 @@
-import { EMAIL_PROVIDER_ID, signIn } from "@/lib/auth";
+import { isMagicLinkConfigured, isPasswordLoginEnabled } from "@/incension/auth/password-login";
 import { getCampaignTemplate } from "@/lib/templates/campaign-templates";
 
 export const metadata = {
   title: "Login - OpenReply",
   description: "Sign in to manage Instagram comment-to-DM campaigns.",
 };
+
+const inputClassName =
+  "w-full px-4 py-3 rounded bg-surface border border-border text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none transition-colors";
+
+const primaryButtonClassName =
+  "w-full inline-flex items-center justify-center gap-2 rounded bg-accent px-6 py-3.5 text-sm font-semibold text-white shadow-indigo-500/25 transition-all hover:shadow-indigo-500/30";
 
 export default async function LoginPage({
   searchParams,
@@ -13,6 +19,7 @@ export default async function LoginPage({
     checkEmail?: string;
     callbackUrl?: string;
     template?: string;
+    error?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -22,14 +29,13 @@ export default async function LoginPage({
     ? `/campaigns/new?template=${selectedTemplate.slug}`
     : null;
   const callbackUrl = params.callbackUrl ?? templateCallbackUrl ?? "/dashboard";
+  const passwordEnabled = isPasswordLoginEnabled();
+  const magicLinkEnabled = isMagicLinkConfigured();
+  const loginError = loginErrorMessage(params.error);
 
-  async function sendMagicLink(formData: FormData) {
-    "use server";
-    await signIn(EMAIL_PROVIDER_ID, {
-      email: String(formData.get("email") ?? ""),
-      redirectTo: callbackUrl,
-    });
-  }
+  // Forms POST to stable App Router routes instead of Server Actions, so a
+  // login page left open across a redeploy still signs in instead of hanging
+  // on a missing action id.
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
@@ -41,7 +47,9 @@ export default async function LoginPage({
           <p className="text-muted text-sm leading-relaxed mt-2">
             {selectedTemplate
               ? `Sign in to use the ${selectedTemplate.title} template.`
-              : "Sign in by email, then connect your Instagram professional account."}
+              : passwordEnabled
+                ? "Sign in with your email and password, then connect your Instagram professional account."
+                : "Sign in by email, then connect your Instagram professional account."}
           </p>
         </div>
 
@@ -57,44 +65,123 @@ export default async function LoginPage({
             </div>
           )}
 
-          {checkEmail ? (
-            <div className="text-center py-4">
-              <h2 className="text-lg font-semibold mb-2">Check your email</h2>
-              <p className="text-sm text-muted">
-                We sent you a secure sign-in link. Open it on this device to
-                continue.
-              </p>
+          {loginError && (
+            <div className="mb-5 border border-red-500/20 bg-red-500/10 p-4">
+              <p className="text-sm text-red-200">{loginError}</p>
             </div>
-          ) : (
-            <form action={sendMagicLink} className="space-y-5">
+          )}
+
+          {passwordEnabled && (
+            <form method="post" action="/api/login/password" className="space-y-5">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
               <div className="space-y-2">
                 <label
-                  htmlFor="email"
+                  htmlFor="password-email"
                   className="block text-sm font-medium text-foreground"
                 >
                   Work email
                 </label>
                 <input
-                  id="email"
+                  id="password-email"
                   name="email"
                   type="email"
                   required
                   autoComplete="email"
                   placeholder="you@company.com"
-                  className="w-full px-4 py-3 rounded bg-surface border border-border text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none transition-colors"
+                  className={inputClassName}
                 />
               </div>
 
-              <button
-                type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded bg-accent px-6 py-3.5 text-sm font-semibold text-white shadow-indigo-500/25 transition-all hover:shadow-indigo-500/30"
-              >
-                Email me a magic link
+              <div className="space-y-2">
+                <label
+                  htmlFor="password"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Password
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  className={inputClassName}
+                />
+              </div>
+
+              <button type="submit" className={primaryButtonClassName}>
+                Sign in
               </button>
             </form>
+          )}
+
+          {passwordEnabled && magicLinkEnabled && (
+            <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-muted">
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          )}
+
+          {magicLinkEnabled && (
+            checkEmail ? (
+              <div className="text-center py-4">
+                <h2 className="text-lg font-semibold mb-2">Check your email</h2>
+                <p className="text-sm text-muted">
+                  We sent you a secure sign-in link. Open it on this device to
+                  continue.
+                </p>
+              </div>
+            ) : (
+              <form method="post" action="/api/login/magic-link" className="space-y-5">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
+                <div className="space-y-2">
+                  <label
+                    htmlFor="email"
+                    className="block text-sm font-medium text-foreground"
+                  >
+                    {passwordEnabled ? "Email a magic link instead" : "Work email"}
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    className={inputClassName}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className={
+                    passwordEnabled
+                      ? "w-full inline-flex items-center justify-center gap-2 rounded border border-border bg-surface px-6 py-3.5 text-sm font-semibold text-foreground transition-all hover:border-accent/40"
+                      : primaryButtonClassName
+                  }
+                >
+                  Email me a magic link
+                </button>
+              </form>
+            )
+          )}
+
+          {!passwordEnabled && !magicLinkEnabled && (
+            <p className="text-sm text-muted text-center">
+              Sign-in is not available yet. Please check back shortly.
+            </p>
           )}
         </div>
       </div>
     </div>
   );
+}
+
+function loginErrorMessage(error?: string): string | null {
+  if (!error) return null;
+  if (error === "CredentialsSignin") {
+    return "That email or password is incorrect.";
+  }
+  return "Sign-in did not work. Please try again.";
 }

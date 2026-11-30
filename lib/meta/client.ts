@@ -1,6 +1,17 @@
 import { getMetaGraphApiVersion, requireEnv } from "@/lib/env";
+import {
+  UNIFIED_TOKEN_EXPIRES_IN_SECONDS,
+  getUnifiedUserInfo,
+  isUnifiedLoginEnabled,
+  resolveUnifiedInstagramUserId,
+  subscribeUnifiedAccountToWebhooks,
+  unifiedOrLegacyGraphVersion,
+} from "@/incension/meta/unified-login";
 
 function instagramGraphBase() {
+  if (isUnifiedLoginEnabled()) {
+    return `https://graph.facebook.com/${unifiedOrLegacyGraphVersion()}`;
+  }
   return `https://graph.instagram.com/${getMetaGraphApiVersion()}`;
 }
 
@@ -549,6 +560,10 @@ export async function getConversationMessages(
 }
 
 export async function getUserInfo(accessToken: string): Promise<InstagramUser> {
+  if (isUnifiedLoginEnabled()) {
+    return getUnifiedUserInfo(accessToken);
+  }
+
   const url = new URL(`${instagramGraphBase()}/me`);
   url.searchParams.set(
     "fields",
@@ -570,7 +585,10 @@ export async function getUserMedia(
   accessToken: string,
   limit = 25
 ): Promise<InstagramMedia[]> {
-  const url = new URL(`${instagramGraphBase()}/me/media`);
+  const mediaRoot = isUnifiedLoginEnabled()
+    ? `${instagramGraphBase()}/${await resolveUnifiedInstagramUserId(accessToken)}/media`
+    : `${instagramGraphBase()}/me/media`;
+  const url = new URL(mediaRoot);
   url.searchParams.set("fields", MEDIA_FIELDS);
   url.searchParams.set("limit", limit.toString());
   url.searchParams.set("access_token", accessToken);
@@ -592,7 +610,10 @@ export async function getAllUserMedia(
 ): Promise<InstagramMedia[]> {
   const results: InstagramMedia[] = [];
 
-  const first = new URL(`${instagramGraphBase()}/me/media`);
+  const mediaRoot = isUnifiedLoginEnabled()
+    ? `${instagramGraphBase()}/${await resolveUnifiedInstagramUserId(accessToken)}/media`
+    : `${instagramGraphBase()}/me/media`;
+  const first = new URL(mediaRoot);
   first.searchParams.set("fields", MEDIA_FIELDS);
   first.searchParams.set("limit", String(Math.min(MEDIA_PAGE_SIZE, max)));
   first.searchParams.set("access_token", accessToken);
@@ -615,8 +636,10 @@ export async function getAllUserMedia(
 /**
  * Fetch per-media insight metrics (views, reach, saved, shares, etc.).
  *
- * Requires the `instagram_business_manage_insights` permission — accounts
- * connected before that scope was requested will throw a PermissionError.
+ * Requires an insights permission (`instagram_manage_insights` or the
+ * older `instagram_business_manage_insights`). Callers must treat a
+ * PermissionError as "insights unavailable" — this permission is not
+ * always offered on new Unified Login configurations.
  * Metric validity varies by media type, so pass only metrics that apply to
  * the given media (e.g. `views` is not valid for image posts on some accounts).
  */
@@ -657,7 +680,7 @@ const FOLLOWER_INSIGHT_MAX_DAYS = 30;
 /**
  * Fetch the daily net follower change for an account.
  *
- * Requires `instagram_business_manage_insights`. Note this metric is *not*
+ * Requires an insights permission when available. Note this metric is *not*
  * universally available: Instagram omits it for accounts under 100 followers
  * and it is unsupported on some account types. Callers must treat `null` as
  * "no series available" rather than an error — see the backfill in
@@ -702,7 +725,9 @@ export async function getFollowerCountSeries(
     // A missing permission is a real signal the caller may want to surface;
     // anything else here means the metric is simply unavailable for this
     // account, which is not worth failing the whole dashboard over.
-    if (err instanceof PermissionError) throw err;
+    // Missing insights permission is expected on some Unified Login
+    // configurations (the permission is not always offered). Treat it the
+    // same as an unsupported metric: no series, not a hard failure.
     console.warn(
       "[Instagram] follower_count insights unavailable:",
       err instanceof Error ? err.message : err
@@ -714,6 +739,15 @@ export async function getFollowerCountSeries(
 export async function getLongLivedToken(
   shortLivedToken: string
 ): Promise<{ accessToken: string; expiresIn: number }> {
+  if (isUnifiedLoginEnabled()) {
+    // Business Integration System User Access Tokens typically do not expire
+    // and are not exchanged with ig_exchange_token.
+    return {
+      accessToken: shortLivedToken,
+      expiresIn: UNIFIED_TOKEN_EXPIRES_IN_SECONDS,
+    };
+  }
+
   const url = new URL(`${instagramGraphBase()}/access_token`);
   url.searchParams.set("grant_type", "ig_exchange_token");
   url.searchParams.set("client_secret", requireEnv("INSTAGRAM_APP_SECRET"));
@@ -731,6 +765,13 @@ export async function getLongLivedToken(
 export async function refreshLongLivedToken(
   longLivedToken: string
 ): Promise<{ accessToken: string; expiresIn: number }> {
+  if (isUnifiedLoginEnabled()) {
+    return {
+      accessToken: longLivedToken,
+      expiresIn: UNIFIED_TOKEN_EXPIRES_IN_SECONDS,
+    };
+  }
+
   const url = new URL(`${instagramGraphBase()}/refresh_access_token`);
   url.searchParams.set("grant_type", "ig_refresh_token");
   url.searchParams.set("access_token", longLivedToken);
@@ -748,6 +789,10 @@ export async function subscribeInstagramAccountToWebhooks(
   instagramAccountId: string,
   accessToken: string
 ): Promise<{ success: boolean }> {
+  if (isUnifiedLoginEnabled()) {
+    return subscribeUnifiedAccountToWebhooks(instagramAccountId, accessToken);
+  }
+
   const response = await fetch(
     `${instagramGraphBase()}/${instagramAccountId}/subscribed_apps`,
     {

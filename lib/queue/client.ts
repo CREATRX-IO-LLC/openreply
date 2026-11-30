@@ -6,10 +6,15 @@
 
 import { Queue } from "bullmq";
 import Redis from "ioredis";
+import { assertRedisConfigured } from "@/incension/ops/redis";
 
 let connection: Redis | null = null;
 
 export function getRedisConnection(): Redis {
+  // Without REDIS_URL, ioredis defaults to localhost:6379 and the request
+  // hangs until the platform times out. Fail immediately so the dashboard
+  // can render a "worker not connected" state instead.
+  assertRedisConfigured();
   if (!connection) {
     connection = new Redis(process.env.REDIS_URL!, {
       maxRetriesPerRequest: null, // Required by BullMQ

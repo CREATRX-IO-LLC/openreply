@@ -28,6 +28,9 @@ async function checkDatabase(): Promise<HealthCheck> {
 }
 
 async function checkRedis(): Promise<HealthCheck> {
+  if (!process.env.REDIS_URL) {
+    return { status: "error", detail: "REDIS_URL is not set" };
+  }
   try {
     const pong = await getRedisConnection().ping();
     return { status: pong === "PONG" ? "ok" : "error", detail: pong };
@@ -40,6 +43,9 @@ async function checkRedis(): Promise<HealthCheck> {
 }
 
 async function checkQueue(): Promise<HealthCheck & { counts?: unknown }> {
+  if (!process.env.REDIS_URL) {
+    return { status: "error", detail: "REDIS_URL is not set" };
+  }
   try {
     const counts = await getDMQueue().getJobCounts(
       "waiting",
@@ -61,7 +67,15 @@ export async function GET() {
     checkDatabase(),
     checkRedis(),
     checkQueue(),
-    getWorkerHealth().catch((error) => ({
+    (process.env.REDIS_URL
+      ? getWorkerHealth()
+      : Promise.resolve({
+          healthy: false,
+          heartbeat: null,
+          ageMs: null,
+          error: "REDIS_URL is not set",
+        })
+    ).catch((error) => ({
       healthy: false,
       heartbeat: null,
       ageMs: null,
