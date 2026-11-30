@@ -41,6 +41,10 @@ ALLOWED=(
   "app/api/instagram/connect/route.ts"
   "app/api/instagram/callback/route.ts"
   "app/api/health/route.ts"
+
+  # Password sign-in for the Amanda deploy. Logic lives in
+  # incension/auth/password-login.ts; the login page only renders the form.
+  "app/login/page.tsx"
 )
 
 if ! git remote get-url upstream >/dev/null 2>&1; then

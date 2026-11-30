@@ -38,6 +38,10 @@ Exactly seven upstream files carry Incension changes. This list does not grow.
 | `__tests__/dm-worker.test.ts` | Two assertions updated to the new URL contract. |
 | `__tests__/redirect.test.ts` | Tests for the attribution behaviour. |
 
+The attribution logic itself is **one new file** — `lib/tracking/recipient-token.ts`.
+The six entries above are only the call sites it hooks into: a worker cannot be
+extended from outside itself, and a Prisma column cannot live in another schema.
+
 ### Unified Login hooks (added 2026-11-30)
 
 New Meta apps no longer offer "API setup with Instagram login". Amanda's app uses
@@ -55,9 +59,21 @@ without that env (e.g. Grant's) is unchanged.
 | `app/api/health/route.ts` | Return 503 immediately when `REDIS_URL` is missing instead of hanging on localhost:6379. |
 
 
-The attribution logic itself is **one new file** — `lib/tracking/recipient-token.ts`.
-The six entries above are only the call sites it hooks into: a worker cannot be
-extended from outside itself, and a Prisma column cannot live in another schema.
+
+### Password sign-in hook (added 2026-11-30)
+
+Amanda's standalone deploy needs a password sign-in until a sending domain for
+magic-link email is verified. The Credentials provider, rate limiter, and
+verification logic live in a **new file**, `incension/auth/password-login.ts`.
+`lib/auth.ts` (already overlaid) registers the provider when
+`LOGIN_ALLOWED_EMAIL` is set, and switches that deploy to JWT sessions so
+Credentials works without breaking the email provider. The login page is the
+only additional upstream file: it shows the email+password form when that env
+is set, and keeps the magic-link form when Resend or SMTP is configured.
+
+| File | Why it had to be upstream's file |
+|---|---|
+| `app/login/page.tsx` | The sign-in page is this route; the password form has to be offered here. |
 
 **A note on how this list was written.** The first draft of this file claimed the
 overlay was seven files. Then `scripts/check-overlay.sh` ran and found thirteen.

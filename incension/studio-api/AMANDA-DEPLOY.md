@@ -31,7 +31,15 @@ From Open Reply's `.env.example` (new secrets — do not copy values from `dm.in
 - `ENCRYPTION_KEY` — 32-byte hex; identical on web and worker
 - `DATABASE_URL` — Vercel uses the **public** URL; the Railway worker uses the **internal** URL
 - `REDIS_URL` — same public/internal split; must support blocking commands (BullMQ)
-- `RESEND_API_KEY` and `EMAIL_FROM` (or `EMAIL_SERVER`) — magic-link login for Amanda
+- `RESEND_API_KEY` and `EMAIL_FROM` (or `EMAIL_SERVER`) — optional magic-link login for Amanda, once a sending domain is verified
+- `LOGIN_ALLOWED_EMAIL` — the only email that can use password sign-in (`amandabanks.pmu@gmail.com`)
+- `LOGIN_PASSWORD_HASH` — bcrypt hash of her password, **not** the password itself. Generate the hash on your Mac (the password is only typed locally, then you paste the hash into this Vercel project):
+
+  ```bash
+  npx --yes -p bcryptjs node -e "const i=require('readline').createInterface({input:process.stdin,output:process.stdout});i.question('Password: ',p=>require('bcryptjs').hash(p,12).then(h=>{console.log(h);i.close()}))"
+  ```
+
+  Set `LOGIN_PASSWORD_HASH` on the `openreply-amanda` Vercel project (Production) and redeploy. Do not put the password or the hash in git or in chat.
 - `META_GRAPH_API_VERSION` — optional, defaults already in code
 - `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` — the **Meta app ID and App Secret** from App settings > Basic (new Unified Login apps have no separate Instagram App ID/Secret)
 - `FACEBOOK_APP_SECRET` — the same App Secret (webhook signature verification)
@@ -102,7 +110,7 @@ Do these on a new project. Skip anything that would touch `dm.incension.io` or t
    `incension/studio-api/migrations/20261130_studio_api.sql`
 
 5. Finish Unified Login setup on the **Open Reply Amanda** Meta app only (configuration, redirect, webhooks, testers). Set `META_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, and `FACEBOOK_APP_SECRET` on the Amanda project. Do not touch Grant's Meta app.
-6. Open Amanda's new Open Reply URL, magic-link sign in, create **one** workspace (name it `Amanda Banks`). Do not connect @grxnteverett. Amanda connects her Instagram account in that workspace.
+6. Open Amanda's new Open Reply URL and sign in. Password sign-in is enabled when `LOGIN_ALLOWED_EMAIL` is set; it works after `LOGIN_PASSWORD_HASH` is set and the project is redeployed. Magic-link sign-in stays available if `RESEND_API_KEY` or `EMAIL_SERVER` is configured. The first sign-in creates **one** workspace (name it `Amanda Banks`). Do not connect @grxnteverett. Amanda connects her Instagram account in that workspace.
 7. Copy that workspace id into `STUDIO_API_WORKSPACE_ID`. Set `OPEN_REPLY_TENANT=amanda-banks` and `OPEN_REPLY_ALLOWED_IG_USERNAME` to her username. Redeploy the new project (and the worker, so it sees the same env).
 8. Bind the workspace (dry-run first), against Amanda's database URL only:
 
@@ -124,7 +132,7 @@ Do these on a new project. Skip anything that would touch `dm.incension.io` or t
 
 Amanda must be able to keep this instance if she and Grant part ways. Do not make it depend on `dm.incension.io` or on Grant's other live services. Every credential below should be dedicated to this project so it can be revoked or transferred without affecting Grant's Open Reply.
 
-Until handoff, the app may still live under Grant's Vercel team, Supabase org, and Resend account. It already uses a separate Vercel project, database, and Meta app. Magic-link mail should use a dedicated sending-only Resend API key named `openreply-amanda`, restricted to the sending domain (currently `creatrx.io`, not `incension.io`), so that key can be revoked without affecting Grant's other mail.
+Until handoff, the app may still live under Grant's Vercel team, Supabase org, and Resend account. It already uses a separate Vercel project, database, and Meta app. She can sign in with email and password (`LOGIN_ALLOWED_EMAIL` plus `LOGIN_PASSWORD_HASH`) so login does not depend on Grant's mail infrastructure. Magic-link mail is optional and should use a dedicated sending-only Resend API key named `openreply-amanda`, restricted to the sending domain (currently `creatrx.io`, not `incension.io`), so that key can be revoked without affecting Grant's other mail.
 
 Values never belong in git or in chat. After each swap, redeploy this project only — never the `openreply` project.
 
@@ -134,7 +142,7 @@ Values never belong in git or in chat. After each swap, redeploy this project on
 
 3. **Supabase / Postgres** — Transfer the `openreply-amanda` Supabase project to her org, or dump/restore into a project she owns. Rotate `DATABASE_URL`. Do not reuse Grant's database.
 
-4. **Resend / `EMAIL_FROM` domain** — Create a Resend account she owns. Verify a domain she can keep (not `incension.io`). Create a new sending-only API key restricted to that domain, set `RESEND_API_KEY` and `EMAIL_FROM=Open Reply <login@her-domain>` on this Vercel project (production), and leave `EMAIL_SERVER` unset so the app uses `RESEND_API_KEY`. Revoke the Grant-account key named `openreply-amanda`.
+4. **Login (password and optional email)** — She can keep password sign-in by setting her own `LOGIN_ALLOWED_EMAIL` and a new `LOGIN_PASSWORD_HASH` (generate a fresh bcrypt hash with the command in the env list above, then redeploy). To add or move magic-link email: create a Resend account she owns, verify a domain she can keep (not `incension.io`), create a new sending-only API key restricted to that domain, set `RESEND_API_KEY` and `EMAIL_FROM=Open Reply <login@her-domain>` on this Vercel project (production), and leave `EMAIL_SERVER` unset so the app uses `RESEND_API_KEY`. Revoke the Grant-account key named `openreply-amanda` if one exists. Password sign-in and magic-link sign-in can both stay enabled.
 
 5. **Redis + worker** — Provision Redis and a long-lived worker (`npm run worker`) under her account. Set a new `REDIS_URL` on both Vercel and the worker. Copy the same `ENCRYPTION_KEY`, `DATABASE_URL` family, and Instagram/email env onto the worker. Do not point at Grant's Redis.
 
