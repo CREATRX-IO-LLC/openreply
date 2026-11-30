@@ -347,6 +347,8 @@ beforeEach(() => {
   delete process.env.STUDIO_API_TOKEN;
   delete process.env.STUDIO_API_WORKSPACE_ID;
   delete process.env.STUDIO_API_TENANT;
+  delete process.env.OPEN_REPLY_TENANT;
+  delete process.env.OPEN_REPLY_ALLOWED_IG_USERNAME;
 });
 
 describe("studio api auth", () => {
@@ -535,5 +537,30 @@ describe("studio api flows", () => {
     expect(result.paused).toBe(1);
     expect(state.automations.find((row) => row.id === mine.id)?.isActive).toBe(false);
     expect(state.automations.find((row) => row.id === "flow_grant_live")?.isActive).toBe(true);
+  });
+});
+
+describe("single-tenant lock", () => {
+  it("503s when OPEN_REPLY_TENANT is set without an allowed Instagram username", async () => {
+    process.env.OPEN_REPLY_TENANT = "amanda-banks";
+    await expect(service.getWorkspace(auth)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("allows Amanda's account and refuses any other username, including @grxnteverett", async () => {
+    process.env.OPEN_REPLY_TENANT = "amanda-banks";
+    process.env.OPEN_REPLY_ALLOWED_IG_USERNAME = "amandabanks";
+    const view = await service.getWorkspace(auth);
+    expect(view.singleTenant).toBe(true);
+    expect(view.allowedIgUsername).toBe("amandabanks");
+
+    const grantAuth = { ...auth, workspaceId: GRANT };
+    await expect(service.getWorkspace(grantAuth)).rejects.toMatchObject({ status: 403 });
+
+    state.workspaces.get(AMANDA)!.instagramAccounts.push({
+      id: "ig_other",
+      username: "someoneelse",
+      connectedAt: new Date(),
+    });
+    await expect(service.getWorkspace(auth)).rejects.toMatchObject({ status: 403 });
   });
 });

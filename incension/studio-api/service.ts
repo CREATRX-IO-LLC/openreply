@@ -26,6 +26,11 @@ import {
   upsertMeta,
 } from "./tables";
 import type { Flow, FlowOrigin, FlowStatus, WorkspaceView } from "./types";
+import {
+  assertAllowedInstagramAccounts,
+  assertAllowedInstagramUsername,
+  getTenantConfig,
+} from "./tenant";
 
 const originSchema = z.enum(["studio", "agent-draft"]);
 
@@ -179,17 +184,18 @@ export async function resolveWorkspace(auth: StudioAuth) {
     );
   }
 
-  const forbidden = workspace.instagramAccounts.find(
-    (account) => account.username.toLowerCase() === "grxnteverett"
-  );
-  if (forbidden) {
+  const tenant = getTenantConfig();
+  if (tenant.enabled && !tenant.allowedIgUsername) {
     throw new StudioApiError(
-      403,
-      "This token is bound to a workspace connected to @grxnteverett. Point STUDIO_API_WORKSPACE_ID at Amanda's workspace only."
+      503,
+      "Single-tenant mode is on (OPEN_REPLY_TENANT) but OPEN_REPLY_ALLOWED_IG_USERNAME is not set."
     );
   }
+  if (workspace.instagramAccounts.length) {
+    assertAllowedInstagramAccounts(workspace.instagramAccounts);
+  }
 
-  const tenantKey = auth.tenantKey || "amanda-banks";
+  const tenantKey = auth.tenantKey || tenant.tenantKey || "amanda-banks";
   const byTenant = await getBindingByTenant(tenantKey);
   if (byTenant && byTenant.workspaceId !== auth.workspaceId) {
     throw new StudioApiError(
@@ -228,6 +234,7 @@ export async function getWorkspace(auth: StudioAuth): Promise<WorkspaceView> {
       where: { workspaceId: auth.workspaceId, isActive: true },
     }),
   ]);
+  const tenant = getTenantConfig();
   return {
     id: workspace.id,
     name: workspace.name,
@@ -236,6 +243,8 @@ export async function getWorkspace(auth: StudioAuth): Promise<WorkspaceView> {
     instagramAccounts: workspace.instagramAccounts,
     flowCount,
     activeFlowCount,
+    singleTenant: tenant.enabled,
+    allowedIgUsername: tenant.allowedIgUsername,
   };
 }
 
@@ -326,12 +335,7 @@ async function resolveInstagramAccount(
       "Connect Instagram in this workspace before creating flows."
     );
   }
-  if (account.username.toLowerCase() === "grxnteverett") {
-    throw new StudioApiError(
-      403,
-      "Refusing to attach @grxnteverett to Amanda's Studio workspace."
-    );
-  }
+  assertAllowedInstagramUsername(account.username);
   return account;
 }
 

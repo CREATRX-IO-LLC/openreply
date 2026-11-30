@@ -2,6 +2,8 @@
 
 Additive Open Reply API so Amanda can run Open Reply from her Studio app.
 
+This API is meant for a **standalone Amanda-only Open Reply deployment** (own Postgres, Redis, env, single-tenant lock). It is not a second workspace inside `dm.incension.io`. Full turn-on steps: [AMANDA-DEPLOY.md](./AMANDA-DEPLOY.md).
+
 This folder and `app/api/studio/v1/` are **new files**. Upstream files are untouched. The SQL lives here, not in `prisma/migrations/`, so a future deploy of this branch cannot auto-run `prisma migrate deploy` against production until Grant runs the migration himself.
 
 ## What it does
@@ -61,22 +63,17 @@ All under `/api/studio/v1`.
 
 Create/update body (core fields): `name`, `keywords`, `dmMessage`, `linkButtonLabel`, `trackedDestinationUrl`, plus optional post triggers (`matchAnyPost`, `pendingNextReel`, `postId`, `postUrl`), `matchAnyWord`, `dmTriggerEnabled`, `origin` (`studio` or `agent-draft` on create only). If no post trigger is sent, the API defaults to `matchAnyPost: true`.
 
-## Grant's turn-on steps (do not run these from this PR machine)
+## Grant's turn-on steps
 
-1. Review and merge this PR when ready. **Do not deploy until the migration is planned.**
-2. In Open Reply, create a **new** workspace for Amanda. Do not reuse the @grxnteverett workspace. Add Amanda as a member of that workspace only.
-3. Add Amanda as an Instagram Tester on the existing Meta app (the same app already used for @grxnteverett). She signs in once to connect her IG account to **her** workspace.
-4. Apply `incension/studio-api/migrations/20261130_studio_api.sql` to the Open Reply database **by hand**. Do not rely on `prisma migrate deploy` for this file; it is not under `prisma/migrations/`.
-5. Bind the workspace (dry-run first):
+Follow **[AMANDA-DEPLOY.md](./AMANDA-DEPLOY.md)** — new Vercel project `openreply-amanda`, own Postgres/Redis/worker, single-tenant lock (`OPEN_REPLY_TENANT=amanda-banks`). Do not deploy this branch onto the live `openreply` project or run the SQL against Grant's production database.
 
-   ```bash
-   npx tsx incension/studio-api/provision.ts --workspace-id <Amanda workspace id>
-   npx tsx incension/studio-api/provision.ts --workspace-id <Amanda workspace id> --apply --confirm-amanda-workspace
-   ```
+Short version:
 
-6. Set Open Reply env vars (names only shown here): `STUDIO_API_TOKEN`, `STUDIO_API_WORKSPACE_ID`, optional `STUDIO_API_TENANT=amanda-banks`.
-7. Set the same token and `OPEN_REPLY_URL` (the Open Reply origin, no trailing path) on the Studio app so the Automations tab can go live. The token must never be embedded in the static Studio HTML.
-8. Confirm `GET /api/studio/v1/health` with the bearer token returns Amanda's workspace. Activate nothing until Amanda does.
+1. Review this PR. Merge only when you are ready to stand up a **new** project.
+2. Create own Postgres, Redis, and worker, then Vercel project `openreply-amanda` with a new `NEXTAUTH_URL`.
+3. Preferred Meta path: a second Development-mode app with Amanda as Instagram Tester, webhook `https://<host>/api/webhook`, OAuth `https://<host>/api/instagram/callback`. Do not change the webhook URL on Grant's existing app.
+4. Apply `incension/studio-api/migrations/20261130_studio_api.sql` to **Amanda's** database only, create her workspace, set `STUDIO_API_WORKSPACE_ID`, `OPEN_REPLY_TENANT=amanda-banks`, and `OPEN_REPLY_ALLOWED_IG_USERNAME`.
+5. Point Studio at Amanda's origin with `OPEN_REPLY_URL` + `STUDIO_API_TOKEN`. Never embed the token in static HTML. Activate nothing until Amanda does.
 
 ## Overlay
 

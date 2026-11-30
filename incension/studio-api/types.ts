@@ -46,4 +46,6 @@ export type WorkspaceView = {
   instagramAccounts: { id: string; username: string }[];
   flowCount: number;
   activeFlowCount: number;
+  singleTenant: boolean;
+  allowedIgUsername: string | null;
 };
