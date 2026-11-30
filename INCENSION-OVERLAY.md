@@ -76,6 +76,20 @@ is set, and keeps the magic-link form when Resend or SMTP is configured.
 | `app/login/page.tsx` | The sign-in page is this route; the password form has to be offered here. |
 | `package.json` / `package-lock.json` | Password verification needs the `bcryptjs` dependency. |
 
+
+### Redis fail-fast hook (added 2026-11-30)
+
+Amanda's web deploy can come up before Redis and the automations worker exist.
+Without a URL, ioredis connects to localhost:6379 and the request hangs. The
+banner and status route live in new files under `incension/ops/`. These upstream
+files only fail fast or skip Redis when `REDIS_URL` is unset.
+
+| File | Why it had to be upstream's file |
+|---|---|
+| `lib/queue/client.ts` | Shared Redis connection is created here; it must throw immediately if `REDIS_URL` is missing. |
+| `lib/ops/worker-health.ts` | Worker heartbeat/alert reads must not hang when Redis is unset. |
+| `app/api/admin/diagnostics/route.ts` | Queue depth reads go through this route and have to skip Redis when it is unset. |
+
 **A note on how this list was written.** The first draft of this file claimed the
 overlay was seven files. Then `scripts/check-overlay.sh` ran and found thirteen.
 The prose was optimistic; the script was correct. That is the argument for

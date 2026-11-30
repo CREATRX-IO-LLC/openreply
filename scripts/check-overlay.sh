@@ -48,6 +48,12 @@ ALLOWED=(
   # bcryptjs is required to verify LOGIN_PASSWORD_HASH.
   "package.json"
   "package-lock.json"
+
+  # Fail fast when REDIS_URL is missing so the dashboard does not hang on
+  # localhost:6379. Banner hook lives in the already-overlaid sidebar.
+  "lib/queue/client.ts"
+  "lib/ops/worker-health.ts"
+  "app/api/admin/diagnostics/route.ts"
 )
 
 if ! git remote get-url upstream >/dev/null 2>&1; then

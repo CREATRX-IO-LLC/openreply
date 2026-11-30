@@ -1,5 +1,4 @@
-import { EMAIL_PROVIDER_ID, signIn } from "@/lib/auth";
-import { PASSWORD_PROVIDER_ID, isMagicLinkConfigured, isPasswordLoginEnabled } from "@/incension/auth/password-login";
+import { isMagicLinkConfigured, isPasswordLoginEnabled } from "@/incension/auth/password-login";
 import { getCampaignTemplate } from "@/lib/templates/campaign-templates";
 
 export const metadata = {
@@ -34,22 +33,9 @@ export default async function LoginPage({
   const magicLinkEnabled = isMagicLinkConfigured();
   const loginError = loginErrorMessage(params.error);
 
-  async function sendMagicLink(formData: FormData) {
-    "use server";
-    await signIn(EMAIL_PROVIDER_ID, {
-      email: String(formData.get("email") ?? ""),
-      redirectTo: callbackUrl,
-    });
-  }
-
-  async function signInWithPassword(formData: FormData) {
-    "use server";
-    await signIn(PASSWORD_PROVIDER_ID, {
-      email: String(formData.get("email") ?? ""),
-      password: String(formData.get("password") ?? ""),
-      redirectTo: callbackUrl,
-    });
-  }
+  // Forms POST to stable App Router routes instead of Server Actions, so a
+  // login page left open across a redeploy still signs in instead of hanging
+  // on a missing action id.
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
@@ -86,7 +72,8 @@ export default async function LoginPage({
           )}
 
           {passwordEnabled && (
-            <form action={signInWithPassword} className="space-y-5">
+            <form method="post" action="/api/login/password" className="space-y-5">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
               <div className="space-y-2">
                 <label
                   htmlFor="password-email"
@@ -146,7 +133,8 @@ export default async function LoginPage({
                 </p>
               </div>
             ) : (
-              <form action={sendMagicLink} className="space-y-5">
+              <form method="post" action="/api/login/magic-link" className="space-y-5">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
                 <div className="space-y-2">
                   <label
                     htmlFor="email"

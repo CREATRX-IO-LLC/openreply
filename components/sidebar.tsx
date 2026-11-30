@@ -8,6 +8,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { WorkerStatusBanner } from "@/incension/ops/worker-status-banner";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard" },
@@ -90,6 +91,7 @@ export default function Sidebar({
         </nav>
 
         <div className="px-5 py-4 border-t border-border">
+          <WorkerStatusBanner />
           <p className="text-sm text-foreground truncate">{workspaceName}</p>
           <p className="text-xs text-muted">Self-hosted</p>
         </div>

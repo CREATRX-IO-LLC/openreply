@@ -3,6 +3,7 @@ import { getCurrentWorkspaceId } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
 import { getDMQueue } from "@/lib/queue/client";
 import { getWorkerAlerts, getWorkerHealth } from "@/lib/ops/worker-health";
+import { isRedisConfigured } from "@/incension/ops/redis";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,9 @@ export async function GET() {
     tokenRefreshFailures,
     operationalEvents,
   ] = await Promise.all([
-    getDMQueue().getJobCounts("waiting", "active", "delayed", "failed"),
+    isRedisConfigured()
+      ? getDMQueue().getJobCounts("waiting", "active", "delayed", "failed")
+      : Promise.resolve({}),
     getWorkerHealth(),
     getWorkerAlerts(10),
     prisma.webhookEvent.findMany({
