@@ -78,7 +78,7 @@ Do **not** add Amanda to the existing Open Reply Meta app, and do not change tha
 In the App Dashboard for `Open Reply Amanda` only:
 
 1. Use cases > Manage messaging & content on Instagram > Customize > **API setup with Unified login**.
-2. Configure your app > Create new configuration. Edit permissions down to what Open Reply needs: `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`, and `instagram_manage_insights`. Remove ad permissions (`ads_management`, `ads_read`) if they appear and you do not need ads. Select Use this configuration.
+2. Configure your app > Create new configuration. Edit permissions down to what Open Reply needs: `instagram_basic`, `instagram_manage_messages`, and `instagram_manage_comments`. `instagram_manage_insights` is optional (follower charts and post-insight widgets degrade without it) and is not offered on some new app configurations. Remove ad permissions (`ads_management`, `ads_read`) if they appear and you do not need ads. Select Use this configuration.
 3. Redirect URL: `https://openreply-amanda.vercel.app/api/instagram/callback`. Save. Copy the Login URL's `config_id` into `META_LOGIN_CONFIG_ID`.
 4. Configure webhooks: callback `https://openreply-amanda.vercel.app/api/webhook`, verify token = this project's `WEBHOOK_VERIFY_TOKEN`. Subscribe to `comments` and `messages`. Verify and save.
 5. From App settings > Basic, copy **App ID** into `INSTAGRAM_APP_ID` and **App Secret** into both `INSTAGRAM_APP_SECRET` and `FACEBOOK_APP_SECRET`. There is no separate Instagram App ID/Secret on this flow.

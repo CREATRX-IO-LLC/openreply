@@ -636,8 +636,10 @@ export async function getAllUserMedia(
 /**
  * Fetch per-media insight metrics (views, reach, saved, shares, etc.).
  *
- * Requires the `instagram_business_manage_insights` permission — accounts
- * connected before that scope was requested will throw a PermissionError.
+ * Requires an insights permission (`instagram_manage_insights` or the
+ * older `instagram_business_manage_insights`). Callers must treat a
+ * PermissionError as "insights unavailable" — this permission is not
+ * always offered on new Unified Login configurations.
  * Metric validity varies by media type, so pass only metrics that apply to
  * the given media (e.g. `views` is not valid for image posts on some accounts).
  */
@@ -678,7 +680,7 @@ const FOLLOWER_INSIGHT_MAX_DAYS = 30;
 /**
  * Fetch the daily net follower change for an account.
  *
- * Requires `instagram_business_manage_insights`. Note this metric is *not*
+ * Requires an insights permission when available. Note this metric is *not*
  * universally available: Instagram omits it for accounts under 100 followers
  * and it is unsupported on some account types. Callers must treat `null` as
  * "no series available" rather than an error — see the backfill in
@@ -723,7 +725,9 @@ export async function getFollowerCountSeries(
     // A missing permission is a real signal the caller may want to surface;
     // anything else here means the metric is simply unavailable for this
     // account, which is not worth failing the whole dashboard over.
-    if (err instanceof PermissionError) throw err;
+    // Missing insights permission is expected on some Unified Login
+    // configurations (the permission is not always offered). Treat it the
+    // same as an unsupported metric: no series, not a hard failure.
     console.warn(
       "[Instagram] follower_count insights unavailable:",
       err instanceof Error ? err.message : err
