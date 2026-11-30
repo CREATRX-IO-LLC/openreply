@@ -74,6 +74,7 @@ is set, and keeps the magic-link form when Resend or SMTP is configured.
 | File | Why it had to be upstream's file |
 |---|---|
 | `app/login/page.tsx` | The sign-in page is this route; the password form has to be offered here. |
+| `package.json` / `package-lock.json` | Password verification needs the `bcryptjs` dependency. |
 
 **A note on how this list was written.** The first draft of this file claimed the
 overlay was seven files. Then `scripts/check-overlay.sh` ran and found thirteen.

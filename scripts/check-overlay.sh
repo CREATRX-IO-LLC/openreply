@@ -45,6 +45,9 @@ ALLOWED=(
   # Password sign-in for the Amanda deploy. Logic lives in
   # incension/auth/password-login.ts; the login page only renders the form.
   "app/login/page.tsx"
+  # bcryptjs is required to verify LOGIN_PASSWORD_HASH.
+  "package.json"
+  "package-lock.json"
 )
 
 if ! git remote get-url upstream >/dev/null 2>&1; then
