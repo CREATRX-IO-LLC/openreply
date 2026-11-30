@@ -11,7 +11,7 @@ Do **not** point this project at the existing `openreply` Vercel project, its `D
 | Piece | Suggestion |
 | --- | --- |
 | Vercel project (web app, webhooks, Studio API) | `openreply-amanda` |
-| First URL | `https://openreply-amanda.vercel.app` (custom domain later, e.g. `https://amanda-dm.incension.io`) |
+| First URL | `https://openreply-amanda.vercel.app` (custom domain later: a host Amanda can keep, not `*.incension.io`) |
 | Railway (or Render/Fly/Dokploy) Postgres | `openreply-amanda-db` |
 | Railway Redis | `openreply-amanda-redis` |
 | Railway worker | `openreply-amanda-worker` |
@@ -119,3 +119,23 @@ Do these on a new project. Skip anything that would touch `dm.incension.io` or t
 - Share Grant's database, Redis, env, or Vercel project.
 - Accept @grxnteverett, or any Instagram username other than `OPEN_REPLY_ALLOWED_IG_USERNAME`.
 - Auto-activate agent-drafted flows. Those stay drafts until Amanda activates them.
+
+## Handoff to Amanda
+
+Amanda must be able to keep this instance if she and Grant part ways. Do not make it depend on `dm.incension.io` or on Grant's other live services. Every credential below should be dedicated to this project so it can be revoked or transferred without affecting Grant's Open Reply.
+
+Until handoff, the app may still live under Grant's Vercel team, Supabase org, and Resend account. It already uses a separate Vercel project, database, and Meta app. Magic-link mail should use a dedicated sending-only Resend API key named `openreply-amanda`, restricted to the sending domain (currently `creatrx.io`, not `incension.io`), so that key can be revoked without affecting Grant's other mail.
+
+Values never belong in git or in chat. After each swap, redeploy this project only — never the `openreply` project.
+
+1. **Meta app** — `Open Reply Amanda` is already a separate app. Transfer that app (and its business portfolio, or a new portfolio she owns) to her Meta Business account. Do not change Grant's original Open Reply app, its webhook, or its redirects. If she keeps the same app, `INSTAGRAM_APP_ID` can stay; if she creates a new one, rotate `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `FACEBOOK_APP_SECRET`, `META_LOGIN_CONFIG_ID`, and `WEBHOOK_VERIFY_TOKEN`, then set the OAuth redirect and webhook callback to her host.
+
+2. **Vercel** — Transfer project `openreply-amanda` to her Vercel team, or recreate it from this branch. Attach a domain she owns (not `dm.incension.io` and not `*.incension.io`). Update `NEXTAUTH_URL` and the Meta redirect/webhook URLs to that host.
+
+3. **Supabase / Postgres** — Transfer the `openreply-amanda` Supabase project to her org, or dump/restore into a project she owns. Rotate `DATABASE_URL`. Do not reuse Grant's database.
+
+4. **Resend / `EMAIL_FROM` domain** — Create a Resend account she owns. Verify a domain she can keep (not `incension.io`). Create a new sending-only API key restricted to that domain, set `RESEND_API_KEY` and `EMAIL_FROM=Open Reply <login@her-domain>` on this Vercel project (production), and leave `EMAIL_SERVER` unset so the app uses `RESEND_API_KEY`. Revoke the Grant-account key named `openreply-amanda`.
+
+5. **Redis + worker** — Provision Redis and a long-lived worker (`npm run worker`) under her account. Set a new `REDIS_URL` on both Vercel and the worker. Copy the same `ENCRYPTION_KEY`, `DATABASE_URL` family, and Instagram/email env onto the worker. Do not point at Grant's Redis.
+
+Also rotate `NEXTAUTH_SECRET`, `CRON_SECRET`, `ENCRYPTION_KEY`, and `STUDIO_API_TOKEN`, and set Studio's `OPEN_REPLY_URL` plus `STUDIO_API_TOKEN` to her new origin and new token.
