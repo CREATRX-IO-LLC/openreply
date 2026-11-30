@@ -33,8 +33,9 @@ From Open Reply's `.env.example` (new secrets — do not copy values from `dm.in
 - `REDIS_URL` — same public/internal split; must support blocking commands (BullMQ)
 - `RESEND_API_KEY` and `EMAIL_FROM` (or `EMAIL_SERVER`) — magic-link login for Amanda
 - `META_GRAPH_API_VERSION` — optional, defaults already in code
-- `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` — see Meta section below
-- `FACEBOOK_APP_SECRET`
+- `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` — the **Meta app ID and App Secret** from App settings > Basic (new Unified Login apps have no separate Instagram App ID/Secret)
+- `FACEBOOK_APP_SECRET` — the same App Secret (webhook signature verification)
+- `META_LOGIN_CONFIG_ID` — Facebook Login for Business `config_id` from API setup with Unified login (not a secret)
 - `WEBHOOK_VERIFY_TOKEN` — new token for Amanda's webhook URL, not Grant's
 
 Studio API + single-tenant lock (this PR):
@@ -68,26 +69,26 @@ Health check after deploy: `https://<host>/api/health` and, with the bearer toke
 
 **A Meta app has a single Instagram webhook callback URL.** Do not change the webhook URL on the existing app that already points at `https://dm.incension.io/api/webhook`. That would stop Grant's live automations.
 
-### Recommended: a second Meta app, Development mode (does not require App Review)
+### Use Amanda's own Meta app with Unified Login — never Grant's app
 
-This is the path that keeps Amanda's instance isolated and leaves Grant's app untouched.
+New Meta apps no longer offer "API setup with Instagram login". Amanda's app (`Open Reply Amanda`, owned by the Creatrx IO LLC business portfolio) uses **API setup with Unified login**, which is Facebook Login for Business.
 
-1. In Meta Developers, create a new app (suggestion: `Open Reply Amanda`). Development mode is enough.
-2. Add Instagram Login with the same four scopes Grant already uses on his app.
-3. Add Amanda as an Instagram Tester. She must accept the tester invite.
-4. Instagram OAuth redirect URI: `https://<host>/api/instagram/callback`.
-5. Instagram webhook callback URL: `https://<host>/api/webhook`, verify token = this project's `WEBHOOK_VERIFY_TOKEN`.
-6. Put this new app's `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` (and `FACEBOOK_APP_SECRET` if required) only on the Amanda Vercel/Railway project.
+Do **not** add Amanda to the existing Open Reply Meta app, and do not change that app's webhook, OAuth redirects, or roles.
 
-### Reusing Grant's existing Meta app (only for OAuth, not for webhooks)
+In the App Dashboard for `Open Reply Amanda` only:
 
-You *can* add a second Valid OAuth Redirect URI (`https://<host>/api/instagram/callback`) to the existing app. That does not require a new app for login.
+1. Use cases > Manage messaging & content on Instagram > Customize > **API setup with Unified login**.
+2. Configure your app > Create new configuration. Edit permissions down to what Open Reply needs: `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`, and `instagram_manage_insights`. Remove ad permissions (`ads_management`, `ads_read`) if they appear and you do not need ads. Select Use this configuration.
+3. Redirect URL: `https://openreply-amanda.vercel.app/api/instagram/callback`. Save. Copy the Login URL's `config_id` into `META_LOGIN_CONFIG_ID`.
+4. Configure webhooks: callback `https://openreply-amanda.vercel.app/api/webhook`, verify token = this project's `WEBHOOK_VERIFY_TOKEN`. Subscribe to `comments` and `messages`. Verify and save.
+5. From App settings > Basic, copy **App ID** into `INSTAGRAM_APP_ID` and **App Secret** into both `INSTAGRAM_APP_SECRET` and `FACEBOOK_APP_SECRET`. There is no separate Instagram App ID/Secret on this flow.
+6. Generate access tokens > Add account: invite Amanda's professional Instagram account as an **Instagram Tester**. Also add her as a Tester (or Developer) under App roles so Development-mode Standard Access applies. Facebook "test users" are not supported.
+7. She accepts the Instagram tester invite in Instagram (on the web or in the in-app browser): Settings > Website permissions > Apps and websites > Tester Invites.
+8. She must have (or create) a Meta business portfolio, and her Instagram account must already be a professional account. Unified Login requires a business portfolio and does not convert a personal account during login.
 
-You **cannot** add a second webhook callback URL on that same app. If you change the existing webhook URL to Amanda's host, Grant's instance stops receiving comments. If you leave it on `dm.incension.io`, Amanda's instance never receives webhook events, so comment-to-DM will not fire there (the worker's poller is only a backup, and it still needs *her* tokens on *her* database).
+Set `META_LOGIN_CONFIG_ID` on the Amanda Vercel project (and worker). Open Reply then uses `https://www.facebook.com/dialog/oauth` with that `config_id`, exchanges the code at `graph.facebook.com/oauth/access_token`, and calls `graph.facebook.com` with a Business Integration System User Access Token. A Facebook Page is not required.
 
-A webhook forwarder in front of Grant's current URL is possible later; it is not part of this PR and should not be rushed onto the live app before the 11am call.
-
-**Recommendation for today:** second Meta app in Development mode, Amanda as tester.
+App Review is not required while the app stays in Development mode and only testers/role-holders connect. Advanced Access + Live mode are required before anyone without a role can connect.
 
 ## Grant's turn-on steps
 
@@ -100,7 +101,7 @@ Do these on a new project. Skip anything that would touch `dm.incension.io` or t
 
    `incension/studio-api/migrations/20261130_studio_api.sql`
 
-5. Create the second Meta app (recommended) or add only the OAuth redirect URI to the existing app and accept that webhooks will not arrive until a second app or a forwarder exists. Add Amanda as an Instagram Tester and have her accept.
+5. Finish Unified Login setup on the **Open Reply Amanda** Meta app only (configuration, redirect, webhooks, testers). Set `META_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, and `FACEBOOK_APP_SECRET` on the Amanda project. Do not touch Grant's Meta app.
 6. Open Amanda's new Open Reply URL, magic-link sign in, create **one** workspace (name it `Amanda Banks`). Do not connect @grxnteverett. Amanda connects her Instagram account in that workspace.
 7. Copy that workspace id into `STUDIO_API_WORKSPACE_ID`. Set `OPEN_REPLY_TENANT=amanda-banks` and `OPEN_REPLY_ALLOWED_IG_USERNAME` to her username. Redeploy the new project (and the worker, so it sees the same env).
 8. Bind the workspace (dry-run first), against Amanda's database URL only:

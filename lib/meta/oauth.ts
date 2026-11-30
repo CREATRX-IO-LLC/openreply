@@ -6,6 +6,11 @@ import {
   timingSafeEqual,
 } from "crypto";
 import { getEncryptionKeyHex, requireEnv } from "@/lib/env";
+import {
+  exchangeUnifiedCodeForToken,
+  getUnifiedAuthorizationUrl,
+  isUnifiedLoginEnabled,
+} from "@/incension/meta/unified-login";
 
 const INSTAGRAM_OAUTH_URL = "https://api.instagram.com/oauth/authorize";
 const INSTAGRAM_TOKEN_URL = "https://api.instagram.com/oauth/access_token";
@@ -70,6 +75,10 @@ export function verifyOAuthState(state: string | null): OAuthStatePayload | null
 }
 
 export function getAuthorizationUrl(redirectUri: string, state: string): string {
+  if (isUnifiedLoginEnabled()) {
+    return getUnifiedAuthorizationUrl(redirectUri, state);
+  }
+
   const params = new URLSearchParams({
     client_id: requireEnv("INSTAGRAM_APP_ID"),
     redirect_uri: redirectUri,
@@ -86,6 +95,14 @@ export async function exchangeCodeForToken(
   code: string,
   redirectUri: string
 ): Promise<{ accessToken: string; userId: string }> {
+  if (isUnifiedLoginEnabled()) {
+    const exchanged = await exchangeUnifiedCodeForToken(code, redirectUri);
+    // Unified Login returns a Business Integration System User Access Token.
+    // The Instagram professional account ID is resolved later via
+    // /me/assigned_instagram_accounts, not from this response.
+    return { accessToken: exchanged.accessToken, userId: "" };
+  }
+
   const body = new URLSearchParams({
     client_id: requireEnv("INSTAGRAM_APP_ID"),
     client_secret: requireEnv("INSTAGRAM_APP_SECRET"),

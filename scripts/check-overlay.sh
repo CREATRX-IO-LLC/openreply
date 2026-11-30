@@ -32,6 +32,15 @@ ALLOWED=(
   "prisma/schema.prisma"
   "__tests__/dm-worker.test.ts"
   "__tests__/redirect.test.ts"
+
+  # Instagram API with Unified Login. Logic lives in
+  # incension/meta/unified-login.ts; these are the smallest call-site hooks.
+  # New Meta apps no longer offer "API setup with Instagram login".
+  "lib/meta/oauth.ts"
+  "lib/meta/client.ts"
+  "app/api/instagram/connect/route.ts"
+  "app/api/instagram/callback/route.ts"
+  "app/api/health/route.ts"
 )
 
 if ! git remote get-url upstream >/dev/null 2>&1; then

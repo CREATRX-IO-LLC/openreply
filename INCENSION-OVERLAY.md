@@ -38,6 +38,23 @@ Exactly seven upstream files carry Incension changes. This list does not grow.
 | `__tests__/dm-worker.test.ts` | Two assertions updated to the new URL contract. |
 | `__tests__/redirect.test.ts` | Tests for the attribution behaviour. |
 
+### Unified Login hooks (added 2026-11-30)
+
+New Meta apps no longer offer "API setup with Instagram login". Amanda's app uses
+the Instagram API with Unified Login. The implementation is a **new file**,
+`incension/meta/unified-login.ts`. These upstream files only branch when
+`META_LOGIN_CONFIG_ID` is set, so the existing Instagram Login flow on a deploy
+without that env (e.g. Grant's) is unchanged.
+
+| File | Why it had to be upstream's file |
+|---|---|
+| `lib/meta/oauth.ts` | Authorization URL and code exchange are created here. |
+| `lib/meta/client.ts` | Graph host, `/me` vs assigned accounts, token refresh, webhook subscribe. |
+| `app/api/instagram/connect/route.ts` | Missing-env check must also require `META_LOGIN_CONFIG_ID` in tenant mode. |
+| `app/api/instagram/callback/route.ts` | Enforce the single-tenant Instagram username lock on connect. |
+| `app/api/health/route.ts` | Return 503 immediately when `REDIS_URL` is missing instead of hanging on localhost:6379. |
+
+
 The attribution logic itself is **one new file** — `lib/tracking/recipient-token.ts`.
 The six entries above are only the call sites it hooks into: a worker cannot be
 extended from outside itself, and a Prisma column cannot live in another schema.

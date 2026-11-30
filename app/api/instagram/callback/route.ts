@@ -10,6 +10,8 @@ import {
   verifyOAuthState,
 } from "@/lib/meta/oauth";
 import { canManageWorkspace } from "@/lib/workspace-access";
+import { assertAllowedInstagramUsername } from "@/incension/studio-api/tenant";
+import { StudioApiError } from "@/incension/studio-api/errors";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
@@ -50,6 +52,7 @@ export async function GET(request: NextRequest) {
     const { accessToken: longLivedToken, expiresIn } =
       await getLongLivedToken(shortLivedToken);
     const userInfo = await getUserInfo(longLivedToken);
+    assertAllowedInstagramUsername(userInfo.username);
     // Webhooks and the messaging API key off the professional account ID
     // (user_id), not the app-scoped `id`. Store user_id so comment webhooks
     // can be matched back to this account. Fall back to id if user_id is
@@ -106,7 +109,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.redirect(`${baseUrl}/dashboard?connected=true`);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message =
+      err instanceof StudioApiError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : "Unknown error";
     console.error("[Instagram Callback] Error:", err);
     // The message is the only diagnostic a self-hoster gets for a failed
     // connect, so persist it alongside the other operational events rather
